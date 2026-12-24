@@ -983,3 +983,32 @@ input[type="checkbox"] {
 .filter-card-foot > .btn {
   margin-left: auto;
 }
+
+/* Catalog rows adapt to available space, including long localized labels.
+   Wrap the complete action group under the content rather than clipping it. */
+.comm-row {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.comm-row > :first-child {
+  flex: 1 1 310px;
+  min-width: 0;
+  max-width: 100%;
+}
+.shell .comm-row > .action-btns {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+.comm-row .action-btns > .btn {
+  flex: 0 0 auto;
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-block: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
