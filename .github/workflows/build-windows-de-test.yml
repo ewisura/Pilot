@@ -1,0 +1,159 @@
+name: Build Pilot Manager (Windows DE test)
+
+on:
+  push:
+    branches:
+      - test/windows-de-v0.1.6
+    paths:
+      - .github/workflows/build-windows-de-test.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-de-test
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'ewisura/Pilot' && github.ref == 'refs/heads/test/windows-de-v0.1.6'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout translation
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+
+      - name: Setup Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Rust setup failed' }
+          rustup default stable
+          rustup target add x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Rust target setup failed' }
+          rustc --version
+          cargo --version
+
+      - name: Install dependencies and run tests
+        working-directory: gui
+        run: |
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
+          node --experimental-strip-types --test
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+
+      - name: Mark and isolate test build
+        working-directory: gui
+        run: |
+          $cfg = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json -AsHashtable
+          if ($cfg.version -ne '0.1.6') { throw 'Unexpected GUI version' }
+          $cfg.identifier = 'cn.himpq.pilot.manager.detest'
+          $cfg.app.windows[0].title = 'Pilot Manager v0.1.6 - DE TEST'
+          $cfg | ConvertTo-Json -Depth 20 | Set-Content src-tauri/tauri.conf.json -Encoding utf8NoBOM
+          $i18n = Get-Content src/i18n.ts -Raw
+          if (-not $i18n.Contains('return "zh-CN";')) { throw 'Language fallback not found' }
+          $i18n.Replace('return "zh-CN";', 'return "de";') | Set-Content src/i18n.ts -Encoding utf8NoBOM
+          $app = Get-Content src/App.tsx -Raw
+          $changes = [ordered]@{
+            'const APP_VERSION = "0.1.6";' = 'const APP_VERSION = "0.1.6-DE-test";'
+            'if (!inTauri || guiUpdateChecking) return;' = 'if (APP_VERSION.endsWith("-DE-test") || !inTauri || guiUpdateChecking) return;'
+            'if (!inTauri || !guiUpdate || guiUpdating) return;' = 'if (APP_VERSION.endsWith("-DE-test") || !inTauri || !guiUpdate || guiUpdating) return;'
+            'disabled={!inTauri || guiUpdateChecking || guiUpdating}' = 'disabled={APP_VERSION.endsWith("-DE-test") || !inTauri || guiUpdateChecking || guiUpdating}'
+          }
+          foreach ($key in $changes.Keys) {
+            if (-not $app.Contains($key)) { throw "Missing test marker: $key" }
+            $app = $app.Replace($key, $changes[$key])
+          }
+          $app | Set-Content src/App.tsx -Encoding utf8NoBOM
+
+      - name: Compile native Windows x64 executable
+        working-directory: gui
+        run: |
+          npm run tauri build -- --target x86_64-pc-windows-msvc --no-bundle
+          if ($LASTEXITCODE -ne 0) { throw 'Tauri build failed' }
+          if (-not (Test-Path src-tauri/target/x86_64-pc-windows-msvc/release/pilot-gui.exe)) { throw 'Expected native executable missing' }
+
+      - name: Prepare verified official portable runtime
+        run: |
+          $manifest = Get-Content gui/version.json -Raw | ConvertFrom-Json
+          $url = 'https://github.com/Himpq/Pilot/releases/download/gui-v0.1.6/PilotManager-win64.zip'
+          $sha = '115ecbbd324aa247a40adcf4f49b2c9e761e344dc860f11ab697a331429311fa'
+          if ($manifest.version -ne '0.1.6' -or $manifest.download_url -ne $url -or $manifest.sha256 -ne $sha) { throw 'Unexpected release manifest' }
+          $archive = Join-Path $env:RUNNER_TEMP 'PilotManager-official.zip'
+          curl.exe -fL --retry 3 -o $archive $url
+          if ($LASTEXITCODE -ne 0) { throw 'Official runtime download failed' }
+          if ((Get-Item $archive).Length -ne $manifest.size_bytes -or (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $sha) { throw 'Official ZIP size or SHA-256 mismatch' }
+          $stage = Join-Path $env:RUNNER_TEMP 'pilot-de-stage'
+          Expand-Archive -Path $archive -DestinationPath $stage
+          $exes = @(Get-ChildItem $stage -Recurse -File -Filter pilot-gui.exe)
+          if ($exes.Count -ne 1) { throw 'Unexpected portable package layout' }
+          $root = $exes[0].Directory.FullName
+          $required = @('runtime/python/python.exe', 'runtime/pilot/tools/pilot.py', 'runtime/pilot/targets/a6700/patch.json', 'runtime/pilot/build/pilot.so', 'runtime/pilot/patch/pilot_ap_flash.so', 'runtime/pilot/patch/pilot_cp_flash.so')
+          foreach ($file in $required) {
+            if (-not (Test-Path (Join-Path $root $file) -PathType Leaf)) { throw "Missing runtime file: $file" }
+          }
+          Copy-Item gui/src-tauri/target/x86_64-pc-windows-msvc/release/pilot-gui.exe (Join-Path $root 'pilot-gui.exe') -Force
+          Copy-Item LICENSE, NOTICE.md -Destination $root -Force
+          @"
+          Pilot Manager v0.1.6-DE-test, Windows x64
+          Nicht offizieller Lokalisierungstest. Keine Kamera anschliessen.
+          In eigenen Ordner entpacken; pilot-gui.exe starten.
+          Nicht ueber den Original-Manager entpacken. Keine Firmware schreiben.
+          Deutsch ist voreingestellt. GUI-Selbstupdate ist deaktiviert.
+          Native EXE neu gebaut; Laufzeit aus geprueftem Original-ZIP v0.1.6.
+          Kamera- und SD-Schreibfunktionen sind NICHT Gegenstand dieses Tests.
+          Quellcode: https://github.com/ewisura/Pilot/tree/$env:GITHUB_SHA
+          Upstream: https://github.com/Himpq/Pilot
+          Original ZIP SHA256: $sha
+          "@ | Set-Content (Join-Path $root 'README-DE-TEST.txt') -Encoding utf8
+          "PILOT_TEST_ROOT=$root" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Verify bundled Python without camera
+        run: |
+          & (Join-Path $env:PILOT_TEST_ROOT 'runtime/python/python.exe') -I -c "import on_camera, on_camera_config, on_camera_profiles, cp_flash, prepare_ap, cpload_run, pilot_tool.cli; print('Portable runtime imports OK')"
+          if ($LASTEXITCODE -ne 0) { throw 'Portable runtime imports failed' }
+
+      - name: Native smoke test without camera
+        run: |
+          $root = $env:PILOT_TEST_ROOT
+          $proc = Start-Process -FilePath (Join-Path $root 'pilot-gui.exe') -WorkingDirectory $root -PassThru
+          try {
+            Start-Sleep -Seconds 12
+            $proc.Refresh()
+            if ($proc.HasExited) { throw 'Pilot Manager exited during smoke test' }
+            Write-Host 'Process remained running for 12 seconds without camera'
+          } finally {
+            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+
+      - name: Package portable test ZIP
+        run: |
+          $root = $env:PILOT_TEST_ROOT
+          $out = Join-Path $PWD 'gui/dist-portable'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $zip = Join-Path $out 'PilotManager-v0.1.6-DE-test-win64.zip'
+          Compress-Archive -LiteralPath @((Join-Path $root 'pilot-gui.exe'), (Join-Path $root 'runtime'), (Join-Path $root 'LICENSE'), (Join-Path $root 'NOTICE.md'), (Join-Path $root 'README-DE-TEST.txt')) -DestinationPath $zip -CompressionLevel Optimal
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  PilotManager-v0.1.6-DE-test-win64.zip" | Set-Content "$zip.sha256" -Encoding ascii
+          Write-Host "Portable ZIP SHA-256: $hash"
+
+      - name: Upload build artifact (not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: PilotManager-v0.1.6-DE-test-win64
+          path: gui/dist-portable/*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
