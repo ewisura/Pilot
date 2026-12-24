@@ -1,4 +1,4 @@
-name: Build Pilot Manager (Windows DE test 2)
+name: Build Pilot Manager (Windows DE test 3)
 
 on:
   push:
@@ -59,18 +59,18 @@ jobs:
         run: |
           $cfg = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json -AsHashtable
           if ($cfg.version -ne '0.1.6') { throw 'Unexpected GUI version' }
-          $cfg.identifier = 'cn.himpq.pilot.manager.detest2'
-          $cfg.app.windows[0].title = 'Pilot Manager v0.1.6 - DE TEST 2'
+          $cfg.identifier = 'cn.himpq.pilot.manager.detest3'
+          $cfg.app.windows[0].title = 'Pilot Manager v0.1.6 - DE TEST 3'
           $cfg | ConvertTo-Json -Depth 20 | Set-Content src-tauri/tauri.conf.json -Encoding utf8NoBOM
           $i18n = Get-Content src/i18n.ts -Raw
           if (-not $i18n.Contains('return "zh-CN";')) { throw 'Language fallback not found' }
           $i18n.Replace('return "zh-CN";', 'return "de";') | Set-Content src/i18n.ts -Encoding utf8NoBOM
           $app = Get-Content src/App.tsx -Raw
           $changes = [ordered]@{
-            'const APP_VERSION = "0.1.6";' = 'const APP_VERSION = "0.1.6-DE-test2";'
-            'if (!inTauri || guiUpdateChecking) return;' = 'if (APP_VERSION.endsWith("-DE-test2") || !inTauri || guiUpdateChecking) return;'
-            'if (!inTauri || !guiUpdate || guiUpdating) return;' = 'if (APP_VERSION.endsWith("-DE-test2") || !inTauri || !guiUpdate || guiUpdating) return;'
-            'disabled={!inTauri || guiUpdateChecking || guiUpdating}' = 'disabled={APP_VERSION.endsWith("-DE-test2") || !inTauri || guiUpdateChecking || guiUpdating}'
+            'const APP_VERSION = "0.1.6";' = 'const APP_VERSION = "0.1.6-DE-test3";'
+            'if (!inTauri || guiUpdateChecking) return;' = 'if (APP_VERSION.endsWith("-DE-test3") || !inTauri || guiUpdateChecking) return;'
+            'if (!inTauri || !guiUpdate || guiUpdating) return;' = 'if (APP_VERSION.endsWith("-DE-test3") || !inTauri || !guiUpdate || guiUpdating) return;'
+            'disabled={!inTauri || guiUpdateChecking || guiUpdating}' = 'disabled={APP_VERSION.endsWith("-DE-test3") || !inTauri || guiUpdateChecking || guiUpdating}'
           }
           foreach ($key in $changes.Keys) {
             if (-not $app.Contains($key)) { throw "Missing test marker: $key" }
@@ -107,7 +107,7 @@ jobs:
           Copy-Item gui/src-tauri/target/x86_64-pc-windows-msvc/release/pilot-gui.exe (Join-Path $root 'pilot-gui.exe') -Force
           Copy-Item LICENSE, NOTICE.md -Destination $root -Force
           @"
-          Pilot Manager v0.1.6-DE-test2, Windows x64
+          Pilot Manager v0.1.6-DE-test3, Windows x64
           Nicht offizieller Lokalisierungstest. Keine Kamera anschliessen.
           In eigenen Ordner entpacken; pilot-gui.exe starten.
           Nicht ueber den Original-Manager entpacken. Keine Firmware schreiben.
@@ -117,7 +117,7 @@ jobs:
           Quellcode: https://github.com/ewisura/Pilot/tree/$env:GITHUB_SHA
           Upstream: https://github.com/Himpq/Pilot
           Original ZIP SHA256: $sha
-          "@ | Set-Content (Join-Path $root 'README-DE-TEST2.txt') -Encoding utf8
+          "@ | Set-Content (Join-Path $root 'README-DE-TEST3.txt') -Encoding utf8
           "PILOT_TEST_ROOT=$root" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Verify bundled Python without camera
@@ -143,16 +143,16 @@ jobs:
           $root = $env:PILOT_TEST_ROOT
           $out = Join-Path $PWD 'gui/dist-portable'
           New-Item -ItemType Directory -Force $out | Out-Null
-          $zip = Join-Path $out 'PilotManager-v0.1.6-DE-test2-win64.zip'
-          Compress-Archive -LiteralPath @((Join-Path $root 'pilot-gui.exe'), (Join-Path $root 'runtime'), (Join-Path $root 'LICENSE'), (Join-Path $root 'NOTICE.md'), (Join-Path $root 'README-DE-TEST2.txt')) -DestinationPath $zip -CompressionLevel Optimal
+          $zip = Join-Path $out 'PilotManager-v0.1.6-DE-test3-win64.zip'
+          Compress-Archive -LiteralPath @((Join-Path $root 'pilot-gui.exe'), (Join-Path $root 'runtime'), (Join-Path $root 'LICENSE'), (Join-Path $root 'NOTICE.md'), (Join-Path $root 'README-DE-TEST3.txt')) -DestinationPath $zip -CompressionLevel Optimal
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  PilotManager-v0.1.6-DE-test2-win64.zip" | Set-Content "$zip.sha256" -Encoding ascii
+          "$hash  PilotManager-v0.1.6-DE-test3-win64.zip" | Set-Content "$zip.sha256" -Encoding ascii
           Write-Host "Portable ZIP SHA-256: $hash"
 
       - name: Upload build artifact (not a release)
         uses: actions/upload-artifact@v4
         with:
-          name: PilotManager-v0.1.6-DE-test2-win64
+          name: PilotManager-v0.1.6-DE-test3-win64
           path: gui/dist-portable/*
           if-no-files-found: error
           retention-days: 7
