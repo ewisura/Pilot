@@ -33,6 +33,7 @@ import {
   toggleModule,
 } from "./api";
 import { type Lang, MESSAGES, loadInitialLang } from "./i18n";
+import { catalogText } from "./catalogI18n";
 import {
   type CompatCheckResult,
   type CompatIssue,
@@ -78,10 +79,10 @@ const APP_VERSION = "0.1.6";
 const PILOT_REPO_URL = "https://github.com/Himpq/Pilot";
 
 const BUILD_STACK = [
-  { name: "Tauri v2", desc: "Desktop application shell & WebView2 runtime", descDe: "Desktop-Anwendungsrahmen und WebView2-Laufzeitumgebung", url: "https://tauri.app" },
-  { name: "React 19 + TypeScript + Vite", desc: "Frontend user interface", descDe: "Benutzeroberfläche", url: "https://react.dev" },
+  { name: "Tauri v2", desc: "Desktop application shell & WebView2 runtime", descDe: "Desktop-Framework und WebView2-Laufzeitumgebung", url: "https://tauri.app" },
+  { name: "React 18 + TypeScript + Vite", desc: "Frontend user interface", descDe: "Benutzeroberfläche", url: "https://react.dev" },
   { name: "Rust", desc: "Native Win32 disk/USB scanning, SHA-256 & process bridge", descDe: "Native Win32-Datenträger- und USB-Erkennung, SHA-256 und Prozessschnittstelle", url: "https://www.rust-lang.org" },
-  { name: "Python 3.13 Embeddable", desc: "Portable runtime for official Pilot flash toolchain", descDe: "Portable Laufzeitumgebung für die offiziellen Pilot-Schreibwerkzeuge", url: "https://www.python.org" },
+  { name: "Python 3.13 Embeddable", desc: "Portable runtime for official Pilot flash toolchain", descDe: "Portable Python-Laufzeitumgebung für die offiziellen Pilot-Schreibwerkzeuge", url: "https://www.python.org" },
   { name: "Sony-PMCA-RE + pyusb + libusb", desc: "USB MSC / service mode authentication & Jiritsu transport", descDe: "USB-Massenspeicher-/Service-Modus-Authentifizierung und Jiritsu-Transport", url: "https://github.com/ma1co/Sony-PMCA-RE" },
   { name: "libwdi", desc: "Built-in Windows WinUSB driver installer (LGPL)", descDe: "Integriertes Installationsprogramm für Windows-WinUSB-Treiber (LGPL)", url: "https://github.com/pbatard/libwdi" },
 ];
@@ -1207,7 +1208,7 @@ export function App() {
   };
 
   return (
-    <div className="shell">
+    <div className="shell" lang={lang}>
       {/* Left navigation */}
       <aside className="nav">
         <div className="nav-brand">
@@ -1311,7 +1312,7 @@ export function App() {
             onClick={() => setPage("settings")}
           >
             <span>{t.navSettings}</span>
-            <span className="nav-pill">
+            <span className="nav-pill nav-version">
               {guiUpdate?.hasUpdate ? t.updateBadge : `v${APP_VERSION}`}
             </span>
           </button>
@@ -1723,7 +1724,7 @@ export function App() {
                         zh?.name ?? "",
                         zh?.description ?? "",
                         de?.name ?? "",
-                        de?.description ?? "",
+                        catalogText(m.description, "de", de?.description),
                         ...m.modules,
                       ]
                         .join(" ")
@@ -1747,7 +1748,7 @@ export function App() {
                       const loc = m.i18n?.[lang];
                       const displayName = loc?.name || m.name;
                       const preview = m.previewUrl || modulePreviews[m.id];
-                      const displayDesc = loc?.description || m.description;
+                      const displayDesc = catalogText(m.description, lang, loc?.description);
                       return (
                         <div className="comm-row" key={m.id}>
                           <div style={{ display: "flex", gap: 12, minWidth: 0, alignItems: "flex-start" }}>
@@ -1911,6 +1912,8 @@ export function App() {
                         m.name.toLowerCase().includes(q) ||
                         m.author.toLowerCase().includes(q) ||
                         m.description.toLowerCase().includes(q) ||
+                        catalogText(m.description, "de").toLowerCase().includes(q) ||
+                        catalogText(m.notes ?? "", "de").toLowerCase().includes(q) ||
                         m.models.some((x) => x.toLowerCase().includes(q))
                     );
                     if (list.length === 0) {
@@ -1934,17 +1937,17 @@ export function App() {
                             <div className="comm-title">
                               <strong>{m.name}</strong>
                               <span className="tag muted">@{m.author}</span>
-                              {m.status && <span className="tag warn">{m.status}</span>}
+                              {m.status && <span className="tag warn">{catalogText(m.status, lang)}</span>}
                               {upToDate ? (
                                 <span className="tag ok">{t.tagUpToDate}</span>
                               ) : installed ? (
                                 <span className="tag warn">{t.tagUpdateAvail}</span>
                               ) : null}
                             </div>
-                            <div className="comm-desc">{m.description}</div>
+                            <div className="comm-desc">{catalogText(m.description, lang)}</div>
                             {m.notes && (
                               <div className="comm-desc" style={{ color: "var(--warn)" }}>
-                                {t.labelNote}: {m.notes}
+                                {t.labelNote}: {catalogText(m.notes, lang)}
                               </div>
                             )}
                             <div className="comm-meta mono">
@@ -2044,7 +2047,8 @@ export function App() {
                         p.name.toLowerCase().includes(q) ||
                         p.camera.toLowerCase().includes(q) ||
                         p.author.toLowerCase().includes(q) ||
-                        p.description.toLowerCase().includes(q)
+                        p.description.toLowerCase().includes(q) ||
+                        catalogText(p.description, "de").toLowerCase().includes(q)
                     );
                     if (list.length === 0) {
                       return <div className="info-row muted">{t.noPortsMatch}</div>;
@@ -2055,9 +2059,9 @@ export function App() {
                           <div className="comm-title">
                             <strong>{p.name}</strong>
                             <span className="tag muted">@{p.author}</span>
-                            {p.status && <span className="tag warn">{p.status}</span>}
+                            {p.status && <span className="tag warn">{catalogText(p.status, lang)}</span>}
                           </div>
-                          <div className="comm-desc">{p.description}</div>
+                          <div className="comm-desc">{catalogText(p.description, lang)}</div>
                           <div className="comm-meta mono">
                             <span>{p.camera}</span>
                             <span>FW: {p.firmware.join(", ")}</span>
@@ -2146,9 +2150,10 @@ export function App() {
                     zh?.name ?? "",
                     zh?.description ?? "",
                     de?.name ?? "",
-                    de?.description ?? "",
+                    catalogText(f.description, "de", de?.description),
                     f.series ?? "",
                     ...f.tags,
+                    ...f.tags.map((tag) => catalogText(tag, "de")),
                   ]
                     .join(" ")
                     .toLowerCase();
@@ -2166,7 +2171,7 @@ export function App() {
                     {list.map((f) => {
                       const loc = f.i18n?.[lang];
                       const displayName = loc?.name || f.name;
-                      const displayDesc = loc?.description || f.description;
+                      const displayDesc = catalogText(f.description, lang, loc?.description);
                       const isInstalled = installedFilters.some((x) => x.name === f.name);
                       const isBusy = filterBusyId === f.id;
                       const pair = previewPair(f);
@@ -2201,7 +2206,7 @@ export function App() {
                                 <span className="filter-card-author" title={byline}>{byline}</span>
                               )}
                               {typeof f.downloadCount === "number" && (
-                                <span className="filter-card-author" style={{ marginLeft: "auto" }}>
+                                <span className="filter-card-count">
                                   {t.filterDownloads(f.downloadCount)}
                                 </span>
                               )}
@@ -2212,7 +2217,7 @@ export function App() {
                             <div className="filter-card-tags">
                               {f.tags.slice(0, 2).map((tg) => (
                                 <span className="tag muted" key={tg}>
-                                  {tg}
+                                  {catalogText(tg, lang)}
                                 </span>
                               ))}
                             </div>
@@ -2510,7 +2515,7 @@ export function App() {
           <>
             <header className="page-header">
               <div className="page-title">
-                {t.navPilotDso}
+                {lang === "de" ? "Pilot-Kernkomponente" : t.navPilotDso}
                 {apResult && (
                   <span className={`tag ${apBadge.cls}`} style={{ marginLeft: 8 }}>
                     {apBadge.text}

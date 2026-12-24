@@ -1,3 +1,4 @@
+import { catalogText } from "./catalogI18n.ts";
 import type {
   ModuleCompatRule,
   OfficialModuleEntry,
@@ -190,7 +191,7 @@ export function resolveModuleVersionState(
 }
 
 function resolveCompatReason(rule: ModuleCompatRule, lang: string): string {
-  return (rule.i18n?.[lang] || rule.reason || "").trim();
+  return catalogText(rule.reason || "", lang, rule.i18n?.[lang]).trim();
 }
 
 function resolveEffectiveVersion(
