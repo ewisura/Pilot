@@ -129,7 +129,7 @@ export function getEntryDisplayName(
   entry: OfficialModuleEntry,
   lang: string
 ): string {
-  const loc = lang === "zh-CN" ? entry.i18n?.["zh-CN"] : undefined;
+  const loc = entry.i18n?.[lang];
   return loc?.name || entry.name;
 }
 
