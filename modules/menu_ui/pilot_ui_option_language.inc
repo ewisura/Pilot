@@ -35,7 +35,7 @@ static const char *const *option_localized_choices(const PilotUiOption *opt,
 
 static PilotOptionText pilot_legacy_option_text(const char *module, const PilotUiOption *opt)
 {
-    const PilotMenuLang lang = g_menu_lang;
+    const PilotMenuLang lang = g_menu_lang == PILOT_LANG_ZH ? PILOT_LANG_ZH : PILOT_LANG_EN;
     PilotOptionText text = {opt->label, NULL, pilot_ui_action_text(opt)};
     if (opt->kind == PILOT_UI_OPT_ENUM)
         text.choices = opt->choices;

@@ -1,0 +1,64 @@
+/* Host test. Run from modules/menu_ui with
+ * cc -I. -I../../patch -I../../sdk tests/language_de.c -ldl -pthread -o /tmp/menu_lang && /tmp/menu_lang
+ */
+#include "../pilot_menu_ui.c"
+#include <assert.h>
+
+static char config[32] = "lang=en\n";
+static PilotStatus save(const PilotFileApi *file, const char *path, const char *value)
+{
+    (void)file;
+    assert(!strcmp(path, "config.txt"));
+    snprintf(config, sizeof(config), "%s", value);
+    return PILOT_STATUS_OK;
+}
+
+static PilotStatus read_config(const PilotFileApi *file, const char *path, char *buf, size_t cap)
+{
+    (void)file;
+    assert(!strcmp(path, "config.txt"));
+    snprintf(buf, cap, "%s", config);
+    return PILOT_STATUS_OK;
+}
+
+int main(void)
+{
+    const PilotFileApi file = {.read = read_config, .write = save};
+    const PilotApi api = {.file = &file};
+    reg_load_lang_config(&api, "pilot_menu_ui");
+    refresh_all_ui_language();
+    assert(pilot_ui_register_menu_v2("pilot_menu_ui.so", &k_menu_ui_spec) == PILOT_STATUS_OK);
+    PilotUiOption *opt = &g_menu_ui_options[0];
+    assert(opt->choice_count == 3 && !strcmp(opt->choices[2], "Deutsch"));
+    const char *labels[] = {"Language", "语言", "Sprache"};
+    const char *captions[] = {"EN", "ZH", "DE"};
+    int sequence[] = {1, 2, 0, 2};
+    PilotUiResolvedOptionText text;
+    for (size_t i = 0; i < 4; ++i) {
+        int id = sequence[i];
+        opt->value = id;
+        opt->on_change(opt, NULL);
+        assert((int)g_menu_lang == id && reg_get_language() == id);
+        assert(!strcmp(reg_get_language_code(), k_pilot_lang_codes[id]));
+        assert(reg_resolve_option_text("pilot_menu_ui.so", NULL, 0, 0, opt, &text) == PILOT_STATUS_OK);
+        assert(!strcmp(text.label, labels[id]));
+        char caption[PILOT_FN_CAPTION_MAX + 1];
+        assert(pilot_fn_caption(caption, opt) && !strcmp(caption, captions[id]));
+    }
+    assert(!strcmp(config, "lang=de\n"));
+    g_reg_lang = PILOT_UI_LANG_EN;
+    reg_load_lang_config(&api, "pilot_menu_ui");
+    assert(reg_get_language() == PILOT_UI_LANG_DE);
+    assert(!strcmp(ui_str()->next_page, "Nächste Seite"));
+    assert(reg_set_language(3, 0, NULL) == PILOT_STATUS_INVALID_ARGUMENT);
+    PilotUiOption old = {.kind = PILOT_UI_OPT_SUBMENU, .label = "示波器"};
+    assert(!strcmp(pilot_legacy_option_text("pilot_canvas.so", &old).label, "Scope"));
+    PilotUiOptionText en = {.label = "English"}, de = {0};
+    PilotUiLangTexts langs[] = {{"de", &de, 1}, {"en", &en, 1}};
+    PilotUiMenuSpec spec = {.struct_size = sizeof(spec), .langs = langs, .lang_count = 2,
+                            .options = &old, .option_count = 1};
+    assert(reg_register_menu("test", &spec) == PILOT_STATUS_OK);
+    assert(reg_resolve_option_text("test", NULL, 0, 0, &old, &text) == PILOT_STATUS_OK);
+    assert(!strcmp(text.label, "English"));
+    puts("MenuUI language tests passed");
+}
