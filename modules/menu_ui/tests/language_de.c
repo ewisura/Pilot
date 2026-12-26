@@ -3,6 +3,8 @@
  */
 #include "../pilot_menu_ui.c"
 #include <assert.h>
+#include "../../grid/pilot_grid.h"
+#include "../../grid/localization.h"
 #include "../../utils/localization.h"
 
 static char config[32] = "lang=en\n";
@@ -40,6 +42,8 @@ int main(void)
         opt->value = id;
         opt->on_change(opt, NULL);
         assert((int)g_menu_lang == id && reg_get_language() == id);
+        const char *grid_labels[] = {"Composition Guide", "构图网格", "Gitternetz"};
+        assert(!strcmp(grid_ui_str()->opt_mode, grid_labels[id]));
         assert(!strcmp(reg_get_language_code(), k_pilot_lang_codes[id]));
         assert(reg_resolve_option_text("pilot_menu_ui.so", NULL, 0, 0, opt, &text) == PILOT_STATUS_OK);
         assert(!strcmp(text.label, labels[id]));
@@ -52,6 +56,24 @@ int main(void)
     assert(reg_get_language() == PILOT_UI_LANG_DE);
     assert(!strcmp(ui_str()->next_page, "Nächste Seite"));
     assert(reg_set_language(3, 0, NULL) == PILOT_STATUS_INVALID_ARGUMENT);
+    PilotUiOption grid[] = {
+        {.kind = PILOT_UI_OPT_ENUM, .label = "Composition Guide",
+         .choices = k_grid_mode_choices_en, .choice_count = GRID_MODE_COUNT},
+        {.kind = PILOT_UI_OPT_ENUM, .label = "Guide Opacity",
+         .choices = k_grid_alpha_choices_en, .choice_count = GRID_ALPHA_COUNT},
+    };
+    PilotUiMenuSpec grid_spec = {
+        .struct_size = sizeof(grid_spec), .langs = k_grid_langs,
+        .lang_count = sizeof(k_grid_langs) / sizeof(k_grid_langs[0]),
+        .options = grid, .option_count = 2,
+    };
+    assert(reg_register_menu("pilot_grid.so", &grid_spec) == PILOT_STATUS_OK);
+    assert(reg_resolve_option_text("pilot_grid.so", NULL, 0, 1, &grid[1], &text) == PILOT_STATUS_OK);
+    assert(!strcmp(text.label, "Deckkraft") && !strcmp(text.choices[2], "75%"));
+    assert(reg_resolve_option_text("pilot_grid.so", NULL, 0, 0, &grid[0], &text) == PILOT_STATUS_OK);
+    assert(!strcmp(text.label, "Gitternetz"));
+    assert(!strcmp(text.choices[GRID_MODE_GOLDEN], "Goldener Schnitt"));
+    assert(!strcmp(text.choices[GRID_MODE_CENTER_CROSS], "Mittelkreuz"));
     PilotUiOption old = {.kind = PILOT_UI_OPT_SUBMENU, .label = "示波器"};
     assert(!strcmp(pilot_legacy_option_text("pilot_canvas.so", &old).label, "Signalmonitor"));
     PilotUiOption focus = {.kind = PILOT_UI_OPT_ENUM, .label = "Focus Distance",
