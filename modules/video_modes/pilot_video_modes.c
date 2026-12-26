@@ -4331,9 +4331,30 @@ static const PilotUiOptionText kVmodeMenuZh[5] = {
     { .label = "原生格式菜单",  .choices = kNativeMenuChoicesZh },
 };
 
-static const PilotUiLangTexts kVmodeLangs[2] = {
+static const char *const kModeNamesDe[VMODE_COUNT] = {
+    "Standard",
+    "2K OpenGate (24-100p)",
+    "6K 420 (24/50p)",
+    "1080p (6K OS)",
+    "4K OpenGate (24/25/50p)",
+    "5,76K OpenGate (24p/25p)",
+    "3K OpenGate (3072x2048)",
+};
+static const char *const kNrChoicesDe[] = {"Standard", "Aus"};
+static const char *const kNativeMenuChoicesDe[] = {"Aus", "Ein"};
+
+static const PilotUiOptionText kVmodeMenuDe[5] = {
+    { .label = "Videomodus",           .choices = kModeNamesDe },
+    { .label = "Bitrate 2K 100p",      .choices = kOg2k100pChoices },
+    { .label = "Zeitliche Rauschred.", .choices = kNrChoicesDe },
+    { .label = "Räumliche Rauschred.", .choices = kNrChoicesDe },
+    { .label = "Sony-Formatmenü",      .choices = kNativeMenuChoicesDe },
+};
+
+static const PilotUiLangTexts kVmodeLangs[] = {
     { .language = "en", .items = kVmodeMenuEn, .item_count = 5u },
     { .language = "zh", .items = kVmodeMenuZh, .item_count = 5u },
+    { .language = "de", .items = kVmodeMenuDe, .item_count = 5u },
 };
 
 /* Only the Video Modes worker accesses CP. Off expires on leaving Movie. */

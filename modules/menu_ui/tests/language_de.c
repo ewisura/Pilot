@@ -82,6 +82,11 @@ int main(void)
     assert(!strcmp(text.label, "Fokusentfernung") && !strcmp(text.choices[1], "Ein"));
     assert(!strcmp(utils_ui_str()->toast_ftp_off, "FTP: Aus"));
     assert(!strcmp(canvas_ui_str()->size_choices[2], "Groß"));
+    PilotUiOption dsq = {.kind = PILOT_UI_OPT_ENUM, .label = "De-Squeeze",
+                         .choices = k_dsq_strings[PILOT_UI_LANG_EN].mode_names, .choice_count = 8};
+    assert(reg_resolve_option_text("pilot_desqueeze.so", NULL, 0, 0, &dsq, &text) == PILOT_STATUS_OK);
+    assert(!strcmp(text.label, "Entzerrung") && !strcmp(text.choices[6], "2,0x (Beschnitt)"));
+    assert(!strcmp(dsq_ui_str()->opt_evf, "Sucher (EVF)"));
     PilotUiOption lens = {.label = "Monitor (LCD)"};
     assert(!strcmp(pilot_legacy_option_text("pilot_desqueeze.so", &lens).label, "Monitor (LCD)"));
     PilotUiOptionText en = {.label = "English"}, de = {0};
