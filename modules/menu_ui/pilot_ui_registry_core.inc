@@ -50,6 +50,7 @@ typedef struct {
 static const char *const k_reg_lang_codes[PILOT_UI_LANG_COUNT] = {
     "en",
     "zh",
+    "de",
 };
 
 static pthread_mutex_t g_reg_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -232,6 +233,11 @@ static int reg_parse_lang_value(const char *val, int *out_lang)
 {
     if (!val || !out_lang)
         return 0;
+    if ((!strncmp(val, "de", 2) && strchr(" \t\r\n", val[2]) != NULL) ||
+        (val[0] == '2' && strchr(" \t\r\n", val[1]) != NULL)) {
+        *out_lang = PILOT_UI_LANG_DE;
+        return 1;
+    }
     if (strncmp(val, "zh", 2) == 0 || val[0] == '1') {
         *out_lang = PILOT_UI_LANG_ZH;
         return 1;
@@ -638,7 +644,12 @@ static PilotStatus reg_resolve_option_text(
         void *legacy_user = g_reg_legacy_user;
         pthread_mutex_unlock(&g_reg_lock);
         if (legacy_fn)
-            legacy_fn(module_name, opt, lang_id, out_text, legacy_user);
+            legacy_fn(module_name, opt,
+                      lang_id == PILOT_UI_LANG_DE && (!module_name ||
+                          (strcmp(module_name, "pilot_canvas.so") != 0 &&
+                           strcmp(module_name, "pilot_desqueeze.so") != 0))
+                          ? PILOT_UI_LANG_EN : lang_id,
+                      out_text, legacy_user);
         return PILOT_STATUS_OK;
     }
 
@@ -649,10 +660,8 @@ static PilotStatus reg_resolve_option_text(
     for (size_t i = 0u; i < reg->lang_count; ++i) {
         if (!reg->langs[i].language)
             continue;
-        if (strcmp(reg->langs[i].language, lang_code) == 0) {
+        if (!picked && strcmp(reg->langs[i].language, lang_code) == 0)
             picked = &reg->langs[i];
-            break;
-        }
         if (!en_lt && strcmp(reg->langs[i].language, "en") == 0)
             en_lt = &reg->langs[i];
     }
