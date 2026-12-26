@@ -13,46 +13,50 @@ typedef struct {
     const char *src_names[2];
 } DesqueezeOptionText;
 
-static int option_text_matches(const char *text, const char *en, const char *zh)
+static int option_text_matches(const char *text, const char *en, const char *zh, const char *de)
 {
-    return text && (strcmp(text, en) == 0 || strcmp(text, zh) == 0);
+    return text && (strcmp(text, en) == 0 || strcmp(text, zh) == 0 || (de && strcmp(text, de) == 0));
 }
 
 static const char *const *option_localized_choices(const PilotUiOption *opt,
                                                     const char *const *en,
                                                     const char *const *zh,
+                                                    const char *const *de,
                                                     size_t count,
                                                     PilotMenuLang lang)
 {
     if (opt->kind != PILOT_UI_OPT_ENUM || !opt->choices || opt->choice_count != count)
         return NULL;
     for (size_t i = 0; i < count; ++i) {
-        if (!option_text_matches(opt->choices[i], en[i], zh[i]))
+        if (!option_text_matches(opt->choices[i], en[i], zh[i], de ? de[i] : NULL))
             return opt->choices;
     }
+    if (lang == PILOT_LANG_DE && de) return de;
     return lang == PILOT_LANG_ZH ? zh : en;
 }
 
 static PilotOptionText pilot_legacy_option_text(const char *module, const PilotUiOption *opt)
 {
-    const PilotMenuLang lang = g_menu_lang == PILOT_LANG_ZH ? PILOT_LANG_ZH : PILOT_LANG_EN;
+    PilotMenuLang lang = g_menu_lang;
+    if ((unsigned)lang >= PILOT_LANG_COUNT) lang = PILOT_LANG_EN;
     PilotOptionText text = {opt->label, NULL, pilot_ui_action_text(opt)};
     if (opt->kind == PILOT_UI_OPT_ENUM)
         text.choices = opt->choices;
 
 #define LABEL(field) \
-    if (option_text_matches(opt->label, en->field, zh->field)) \
+    if (option_text_matches(opt->label, en->field, zh->field, de ? de->field : NULL)) \
         return (PilotOptionText){current->field, text.choices, text.action_text}
 #define ENUM(field, names) \
-    if (option_text_matches(opt->label, en->field, zh->field)) { \
+    if (option_text_matches(opt->label, en->field, zh->field, de ? de->field : NULL)) { \
         const char *const *localized = option_localized_choices( \
-            opt, en->names, zh->names, sizeof(en->names) / sizeof(en->names[0]), lang); \
+            opt, en->names, zh->names, de ? de->names : NULL, sizeof(en->names) / sizeof(en->names[0]), lang); \
         return (PilotOptionText){current->field, localized ? localized : text.choices, text.action_text}; \
     }
 
     if (strcmp(module, "pilot_canvas.so") == 0) {
         const PilotCanvasStrings *en = &k_canvas_strings[PILOT_LANG_EN];
         const PilotCanvasStrings *zh = &k_canvas_strings[PILOT_LANG_ZH];
+        const PilotCanvasStrings *de = &k_canvas_strings[PILOT_LANG_DE];
         const PilotCanvasStrings *current = &k_canvas_strings[lang];
         if (opt->kind == PILOT_UI_OPT_SUBMENU) {
             LABEL(menu_scope);
@@ -63,6 +67,7 @@ static PilotOptionText pilot_legacy_option_text(const char *module, const PilotU
         }
         ENUM(menu_focus_distance, onoff_choices);
         ENUM(opt_scope_mode, mode_choices);
+        ENUM(opt_scope_renderer, scope_renderer_choices);
         ENUM(opt_size, size_choices);
         LABEL(opt_gamma);
         ENUM(opt_wb_calib, wb_choices);
@@ -87,7 +92,8 @@ static PilotOptionText pilot_legacy_option_text(const char *module, const PilotU
         };
         const DesqueezeOptionText *en = &strings[PILOT_LANG_EN];
         const DesqueezeOptionText *zh = &strings[PILOT_LANG_ZH];
-        const DesqueezeOptionText *current = &strings[lang];
+        const DesqueezeOptionText *de = NULL;
+        const DesqueezeOptionText *current = lang == PILOT_LANG_ZH ? zh : en;
         ENUM(opt_mode, mode_names);
         ENUM(opt_src, src_names);
         LABEL(opt_lcd);

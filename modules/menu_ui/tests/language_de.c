@@ -1,8 +1,9 @@
 /* Host test. Run from modules/menu_ui with
- * cc -I. -I../../patch -I../../sdk tests/language_de.c -ldl -pthread -o /tmp/menu_lang && /tmp/menu_lang
+ * cc -rdynamic -I. -I../../patch -I../../sdk tests/language_de.c -ldl -pthread -o /tmp/menu_lang && /tmp/menu_lang
  */
 #include "../pilot_menu_ui.c"
 #include <assert.h>
+#include "../../utils/localization.h"
 
 static char config[32] = "lang=en\n";
 static PilotStatus save(const PilotFileApi *file, const char *path, const char *value)
@@ -52,7 +53,15 @@ int main(void)
     assert(!strcmp(ui_str()->next_page, "Nächste Seite"));
     assert(reg_set_language(3, 0, NULL) == PILOT_STATUS_INVALID_ARGUMENT);
     PilotUiOption old = {.kind = PILOT_UI_OPT_SUBMENU, .label = "示波器"};
-    assert(!strcmp(pilot_legacy_option_text("pilot_canvas.so", &old).label, "Scope"));
+    assert(!strcmp(pilot_legacy_option_text("pilot_canvas.so", &old).label, "Signalmonitor"));
+    PilotUiOption focus = {.kind = PILOT_UI_OPT_ENUM, .label = "Focus Distance",
+                           .choices = k_canvas_strings[0].onoff_choices, .choice_count = 2};
+    assert(reg_resolve_option_text("pilot_canvas.so", NULL, 0, 0, &focus, &text) == PILOT_STATUS_OK);
+    assert(!strcmp(text.label, "Fokusentfernung") && !strcmp(text.choices[1], "Ein"));
+    assert(!strcmp(utils_ui_str()->toast_ftp_off, "FTP: Aus"));
+    assert(!strcmp(canvas_ui_str()->size_choices[2], "Groß"));
+    PilotUiOption lens = {.label = "Monitor (LCD)"};
+    assert(!strcmp(pilot_legacy_option_text("pilot_desqueeze.so", &lens).label, "Monitor (LCD)"));
     PilotUiOptionText en = {.label = "English"}, de = {0};
     PilotUiLangTexts langs[] = {{"de", &de, 1}, {"en", &en, 1}};
     PilotUiMenuSpec spec = {.struct_size = sizeof(spec), .langs = langs, .lang_count = 2,

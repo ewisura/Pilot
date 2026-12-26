@@ -644,7 +644,10 @@ static PilotStatus reg_resolve_option_text(
         void *legacy_user = g_reg_legacy_user;
         pthread_mutex_unlock(&g_reg_lock);
         if (legacy_fn)
-            legacy_fn(module_name, opt, lang_id == PILOT_UI_LANG_DE ? PILOT_UI_LANG_EN : lang_id, out_text, legacy_user);
+            legacy_fn(module_name, opt,
+                      lang_id == PILOT_UI_LANG_DE && (!module_name || strcmp(module_name, "pilot_canvas.so") != 0)
+                          ? PILOT_UI_LANG_EN : lang_id,
+                      out_text, legacy_user);
         return PILOT_STATUS_OK;
     }
 
